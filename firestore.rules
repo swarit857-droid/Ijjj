@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidAdjustments(adj) {
+      return adj is map &&
+        adj.keys().hasAll([
+          'exposure', 'contrast', 'brightness', 'saturation',
+          'warmth', 'tint', 'fade', 'vignette', 'grain', 'sharpen'
+        ]) &&
+        adj.keys().hasOnly([
+          'exposure', 'contrast', 'brightness', 'saturation',
+          'warmth', 'tint', 'fade', 'vignette', 'grain', 'sharpen'
+        ]) &&
+        adj.exposure is number && adj.exposure >= -100 && adj.exposure <= 100 &&
+        adj.contrast is number && adj.contrast >= -100 && adj.contrast <= 100 &&
+        adj.brightness is number && adj.brightness >= -100 && adj.brightness <= 100 &&
+        adj.saturation is number && adj.saturation >= -100 && adj.saturation <= 100 &&
+        adj.warmth is number && adj.warmth >= -100 && adj.warmth <= 100 &&
+        adj.tint is number && adj.tint >= -100 && adj.tint <= 100 &&
+        adj.fade is number && adj.fade >= 0 && adj.fade <= 100 &&
+        adj.vignette is number && adj.vignette >= 0 && adj.vignette <= 100 &&
+        adj.grain is number && adj.grain >= 0 && adj.grain <= 100 &&
+        adj.sharpen is number && adj.sharpen >= 0 && adj.sharpen <= 100;
+    }
+
+    function isValidCropRect(rect) {
+      return rect is map &&
+        rect.keys().hasAll(['left', 'top', 'right', 'bottom']) &&
+        rect.keys().hasOnly(['left', 'top', 'right', 'bottom']) &&
+        rect.left is number && rect.left >= 0 && rect.left <= 1 &&
+        rect.top is number && rect.top >= 0 && rect.top <= 1 &&
+        rect.right is number && rect.right >= 0 && rect.right <= 1 &&
+        rect.bottom is number && rect.bottom >= 0 && rect.bottom <= 1 &&
+        rect.right > rect.left &&
+        rect.bottom > rect.top;
+    }
+
+    function isValidRecentEdit(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.sourceType is string && data.sourceType in ['sample', 'gallery'] &&
+        data.sourceKey is string && data.sourceKey.size() >= 1 && data.sourceKey.size() <= 512 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.presetId is string && data.presetId.size() >= 1 && data.presetId.size() <= 64 &&
+        data.presetIntensity is number && data.presetIntensity >= 0 && data.presetIntensity <= 1 &&
+        data.editCount is int && data.editCount >= 0 && data.editCount <= 500 &&
+        isValidAdjustments(data.adjustments) &&
+        isValidCropRect(data.cropRect) &&
+        data.rotationDegrees is int && data.rotationDegrees in [0, 90, 180, 270] &&
+        data.straightenDegrees is number && data.straightenDegrees >= -45 && data.straightenDegrees <= 45 &&
+        data.flipHorizontal is bool &&
+        data.flipVertical is bool &&
+        data.textOverlays is list && data.textOverlays.size() <= 20 &&
+        (data.textOverlays.size() == 0 || data.textOverlays[0] is map) &&
+        data.strokes is list && data.strokes.size() <= 40 &&
+        (data.strokes.size() == 0 || data.strokes[0] is map) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Per-User Synced Photo Edit Recipes ---
+    match /users/{userId}/recentEdits/{editId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(editId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(editId) &&
+        incoming().keys().hasAll([
+          'userId', 'sourceType', 'sourceKey', 'title', 'presetId',
+          'presetIntensity', 'editCount', 'adjustments', 'cropRect',
+          'rotationDegrees', 'straightenDegrees', 'flipHorizontal',
+          'flipVertical', 'textOverlays', 'strokes', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'sourceType', 'sourceKey', 'title', 'presetId',
+          'presetIntensity', 'editCount', 'adjustments', 'cropRect',
+          'rotationDegrees', 'straightenDegrees', 'flipHorizontal',
+          'flipVertical', 'textOverlays', 'strokes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidRecentEdit(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidRecentEdit(incoming()) &&
+        request.auth.uid == userId &&
+        isValidId(editId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sourceType', 'sourceKey', 'title', 'presetId',
+          'presetIntensity', 'editCount', 'adjustments', 'cropRect',
+          'rotationDegrees', 'straightenDegrees', 'flipHorizontal',
+          'flipVertical', 'textOverlays', 'strokes', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(editId);
+    }
+  }
+}

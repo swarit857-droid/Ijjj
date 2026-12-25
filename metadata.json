@@ -1,0 +1,6 @@
+{
+  "name": "ChromaLab",
+  "description": "Mobile photo editing studio with film presets, precision adjustments, crop, drawing, text overlays, before/after comparison, and gallery export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "RecentEdit": {
+      "title": "RecentEdit",
+      "description": "A user-owned ChromaLab photo edit recipe synced to Cloud Firestore using native Maps and Lists.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner; immutable after creation."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["sample", "gallery"],
+          "description": "Whether the edit references a bundled sample shot or a user gallery photo URI."
+        },
+        "sourceKey": {
+          "type": "string",
+          "description": "Sample photo ID or content URI string."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the photo."
+        },
+        "presetId": {
+          "type": "string",
+          "description": "Selected studio filter preset identifier."
+        },
+        "presetIntensity": {
+          "type": "number",
+          "description": "Preset strength from 0.0 to 1.0."
+        },
+        "editCount": {
+          "type": "integer",
+          "description": "Count of active edits and AI actions applied."
+        },
+        "adjustments": {
+          "type": "object",
+          "description": "Map of exposure, contrast, brightness, saturation, warmth, tint, fade, vignette, grain, and sharpen values."
+        },
+        "cropRect": {
+          "type": "object",
+          "description": "Normalized crop bounds map with left, top, right, bottom."
+        },
+        "rotationDegrees": {
+          "type": "integer",
+          "description": "Quarter-turn rotation in degrees (0, 90, 180, 270)."
+        },
+        "straightenDegrees": {
+          "type": "number",
+          "description": "Fine straighten angle between -45.0 and 45.0."
+        },
+        "flipHorizontal": {
+          "type": "boolean",
+          "description": "Whether the photo is horizontally mirrored."
+        },
+        "flipVertical": {
+          "type": "boolean",
+          "description": "Whether the photo is vertically mirrored."
+        },
+        "textOverlays": {
+          "type": "array",
+          "description": "Bounded list (max 20) of text overlay maps."
+        },
+        "strokes": {
+          "type": "array",
+          "description": "Bounded list (max 40) of freehand draw stroke maps."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (clients must write FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (clients must write FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "sourceType",
+        "sourceKey",
+        "title",
+        "presetId",
+        "presetIntensity",
+        "editCount",
+        "adjustments",
+        "cropRect",
+        "rotationDegrees",
+        "straightenDegrees",
+        "flipHorizontal",
+        "flipVertical",
+        "textOverlays",
+        "strokes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/recentEdits/{editId}": {
+      "schema": { "$ref": "#/entities/RecentEdit" },
+      "description": "Per-user synced recent photo edit recipes, strictly isolated by owner UID."
+    }
+  }
+}
